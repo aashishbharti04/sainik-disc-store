@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+build
+coverage
+*.db
+*.db-journal
+src/generated
+pnpm-lock.yaml
+package-lock.json
+legacy

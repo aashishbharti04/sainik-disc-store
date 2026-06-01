@@ -1,0 +1,116 @@
+// Prisma schema for Sainik Disc Store.
+// Models preserve every field from the original MySQL tables
+// (login_id, cd_details, dvd_detail, online) while adding the
+// integrity, timestamps and relations a production app needs.
+//
+// Docs: https://www.prisma.io/docs
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Application user. Replaces the legacy `login_id` table.
+/// Passwords are stored as bcrypt hashes — never in plain text.
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  username     String   @unique
+  passwordHash String
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cds    Cd[]
+  dvds   Dvd[]
+  orders Order[]
+
+  @@index([username])
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+/// A music/movie CD title. Maps to the legacy `cd_details` table.
+model Cd {
+  id            String   @id @default(cuid())
+  movieName     String // legacy: movie_name
+  genre         Genre // legacy: type_of_movie (free text -> constrained enum)
+  language      String // legacy: language
+  yearOfRelease Int // legacy: year_of_release
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+
+  @@index([genre])
+  @@index([language])
+  @@index([yearOfRelease])
+}
+
+/// Movie genres. The legacy app printed these as a numbered list
+/// (1.horror 2.comedy 3.action 4.inspiration 5.sentimental).
+enum Genre {
+  HORROR
+  COMEDY
+  ACTION
+  INSPIRATION
+  SENTIMENTAL
+}
+
+/// A DVD product. Maps to the legacy `dvd_detail` table.
+model Dvd {
+  id        String   @id @default(cuid())
+  model     String // legacy: dvd_model
+  company   String // legacy: dvd_name (the brand/company)
+  version   Int // legacy: version
+  price     Int // legacy: range_of_amt (stored in the smallest currency unit, INR)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdById String?
+
+  @@index([company])
+  @@index([price])
+}
+
+/// An online order. Maps to the legacy `online` table and fixes the
+/// bug where high-value DVD orders were silently never persisted.
+model Order {
+  id           String      @id @default(cuid())
+  customerName String // legacy: customer_name
+  age          Int // legacy: age
+  mobileNumber String // legacy: mobile_number (string: preserves leading zeros, fits 10+ digits)
+  productType  ProductType // legacy: cd_or_dvd
+  rating       Int? // legacy: rating (1-5, optional)
+  status       OrderStatus @default(PENDING)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  placedBy   User?   @relation(fields: [placedById], references: [id], onDelete: SetNull)
+  placedById String?
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+enum ProductType {
+  CD
+  DVD
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
